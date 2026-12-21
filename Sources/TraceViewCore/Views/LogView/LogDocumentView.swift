@@ -254,10 +254,12 @@ struct LogDocumentView: View {
     }
 
     /// Empty-table message shown when a unified-log stream couldn't
-    /// start or exited early. Surfaces what was previously a silent
-    /// no-op (typical on managed Macs where `log stream --predicate …`
-    /// is denied). Renders only when `streamError` is set — file-backed
-    /// docs and successful streams stay clear of the overlay.
+    /// start or exited early, or when a remote stream failed or has
+    /// only written to stderr so far. Surfaces what was previously a
+    /// silent no-op (typical on managed Macs where `log stream
+    /// --predicate …` is denied, or a remote `tail -F` on a wrong path).
+    /// Renders only when `streamError` is set — file-backed docs and
+    /// successful streams stay clear of the overlay.
     @ViewBuilder
     private func streamErrorOverlay(theme: AppTheme) -> some View {
         if let message = document.streamError {
@@ -265,7 +267,8 @@ struct LogDocumentView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 28))
                     .foregroundStyle(theme.warningText)
-                Text("Stream unavailable")
+                // A remote stream that is still running has only warned.
+                Text(document.isLive ? "No log lines yet" : "Stream unavailable")
                     .font(.system(size: 13, weight: .semibold))
                 Text(message)
                     .font(.system(size: 11, design: .monospaced))
@@ -273,7 +276,7 @@ struct LogDocumentView: View {
                     .multilineTextAlignment(.center)
                     .textSelection(.enabled)
                     .frame(maxWidth: 480)
-                Text("Some predicates (Kernel, User) need admin on managed Macs. Close this tab and try a different filter, or open Console.app to check what `log stream` allows here.")
+                Text(streamErrorHint)
                     .font(.system(size: 11))
                     .foregroundStyle(theme.secondaryText)
                     .multilineTextAlignment(.center)
@@ -284,6 +287,15 @@ struct LogDocumentView: View {
             .background(theme.tableBackground.opacity(0.95))
             .zIndex(3)
         }
+    }
+
+    private var streamErrorHint: String {
+        if case .remote = document.source {
+            return document.isLive
+                ? "The remote side wrote this to stderr. Check the log path, and that the remote user can read it."
+                : "Fix the problem, then press ⌘R or click the connection in the sidebar to try again."
+        }
+        return "Some predicates (Kernel, User) need admin on managed Macs. Close this tab and try a different filter, or open Console.app to check what `log stream` allows here."
     }
 
     private var scrollSyncSignal: AnyPublisher<Date, Never> {

@@ -536,6 +536,8 @@ final class AppState: ObservableObject {
             return false
         }) {
             addTab(documentID: existing.id, to: pane)
+            // Its session failed or ended: opening it again is the retry.
+            if !existing.isLive { existing.reconnectRemote() }
             return
         }
 
@@ -597,8 +599,16 @@ final class AppState: ObservableObject {
     }
 
     func reloadFile(in pane: Pane) {
-        guard let doc = selectedDocument(in: pane), case .file = doc.source else { return }
-        doc.reload()
+        guard let doc = selectedDocument(in: pane) else { return }
+        switch doc.source {
+        case .file:
+            doc.reload()
+        case .remote:
+            // ⌘R on a remote tab reconnects (the way to retry a failed one).
+            doc.reconnectRemote()
+        case .unifiedLog, .stdin, .merged:
+            return
+        }
     }
 
     // MARK: - Pane scroll sync
