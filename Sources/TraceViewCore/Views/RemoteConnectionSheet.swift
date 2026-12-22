@@ -48,6 +48,13 @@ struct RemoteConnectionSheet: View {
                 }
             }
 
+            if let targetError = SSHConfig.targetError(target.trimmingCharacters(in: .whitespaces)) {
+                Text(targetError)
+                    .font(.system(size: 10))
+                    .foregroundStyle(theme.errorText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if !showAdvanced {
                 field("Log file path", theme: theme) {
                     TextField("/var/log/syslog", text: $remotePath)
@@ -96,7 +103,8 @@ struct RemoteConnectionSheet: View {
     }
 
     private var canSave: Bool {
-        let hasTarget = !target.trimmingCharacters(in: .whitespaces).isEmpty
+        let trimmedTarget = target.trimmingCharacters(in: .whitespaces)
+        let hasTarget = !trimmedTarget.isEmpty && SSHConfig.targetError(trimmedTarget) == nil
         let hasCommand = showAdvanced
             ? !customCommand.trimmingCharacters(in: .whitespaces).isEmpty
             : !remotePath.trimmingCharacters(in: .whitespaces).isEmpty

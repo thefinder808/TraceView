@@ -70,7 +70,29 @@ struct SSHConfig: Codable, Hashable {
         }
         let path = remotePath ?? ""
         let lines = followOnly ? 0 : max(0, initialLines)
-        return "tail -n \(lines) -F \(Self.shellQuote(path))"
+        return "tail -n \(lines) -F \(Self.remotePathArgument(path))"
+    }
+
+    /// Why `target` can't be saved, or nil if it can. ssh would read a
+    /// leading "-" as one of its own options (`-oProxyCommand=…` runs a
+    /// local command); sshArguments also puts "--" before the target, so
+    /// this is the friendly half of that guard.
+    static func targetError(_ target: String) -> String? {
+        target.hasPrefix("-")
+            ? "A host can't start with \"-\". Use a ~/.ssh/config alias or user@host."
+            : nil
+    }
+
+    /// The path as a remote shell argument. Quoted like any other value,
+    /// except that a leading `~/` (or a bare `~`) becomes `"$HOME"`, since a
+    /// quoted `~` is never expanded and `tail` would look for a folder
+    /// literally named `~`.
+    static func remotePathArgument(_ path: String) -> String {
+        if path == "~" { return "\"$HOME\"" }
+        if path.hasPrefix("~/") {
+            return "\"$HOME\"/" + shellQuote(String(path.dropFirst(2)))
+        }
+        return shellQuote(path)
     }
 
     /// POSIX single-quote escaping: wrap in single quotes, and replace any

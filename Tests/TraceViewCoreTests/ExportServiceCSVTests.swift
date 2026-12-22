@@ -123,4 +123,46 @@ final class ExportServiceCSVTests: XCTestCase {
         XCTAssertEqual(ExportService.csvField("plain"), #""plain""#)
         XCTAssertEqual(ExportService.csvField(#"a"b"#), #""a""b""#)
     }
+
+    func testCsvFieldDefusesFormulaStarts() {
+        // A spreadsheet would run these as formulas even inside quotes.
+        XCTAssertEqual(ExportService.csvField(#"=HYPERLINK("http://x","y")"#),
+                       #""'=HYPERLINK(""http://x"",""y"")""#)
+        XCTAssertEqual(ExportService.csvField("+1+1"), #""'+1+1""#)
+        XCTAssertEqual(ExportService.csvField("-2+3"), #""'-2+3""#)
+        XCTAssertEqual(ExportService.csvField("@SUM(A1)"), #""'@SUM(A1)""#)
+        XCTAssertEqual(ExportService.csvField("\t=1"), "\"\t'=1\"")
+        // Swift reads "\r\n" as one Character; the scalar check still sees it.
+        XCTAssertEqual(ExportService.csvField("\r\n=1"), "\"\r\n'=1\"")
+        // Mid-value text is left alone.
+        XCTAssertEqual(ExportService.csvField("a=b"), #""a=b""#)
+        XCTAssertEqual(ExportService.csvField("retry, -1 left"), #""retry, -1 left""#)
+        XCTAssertEqual(ExportService.csvField(#"user typed "-v""#), #""user typed ""-v""""#)
+    }
+
+    func testCsvFieldDefusesFormulasAfterSemicolonsAndLineBreaks() {
+        // Excel in a ';' region splits here and ignores the quotes, so the
+        // middle part would be its own cell.
+        XCTAssertEqual(ExportService.defuseFormulas("x;=1+1;y"), "x;'=1+1;y")
+        XCTAssertEqual(ExportService.defuseFormulas("x; \"@SUM(A1)"), "x; \"'@SUM(A1)")
+        XCTAssertEqual(ExportService.defuseFormulas("line one\n-2+3"), "line one\n'-2+3")
+        XCTAssertEqual(ExportService.defuseFormulas("a\r\n+1"), "a\r\n'+1")
+    }
+
+    func testCsvFieldDoublesQuoteBeforeCombiningMark() {
+        // A `"` followed by U+0301 is one Character; a non-literal replace
+        // missed it, leaving the quote single so it closed the field early.
+        let field = ExportService.csvField("x\"\u{0301},=1+1")
+        let quotes = field.unicodeScalars.filter { $0 == "\"" }.count
+        XCTAssertEqual(quotes, 4)   // open + doubled pair + close
+        XCTAssertTrue(field.unicodeScalars.elementsEqual("\"x\"\"\u{0301},=1+1\"".unicodeScalars))
+    }
+
+    func testCsvFieldDefusesFullWidthAndUnicodeSpaceForms() {
+        XCTAssertEqual(ExportService.defuseFormulas("\u{FF1D}1+1"), "'\u{FF1D}1+1")
+        XCTAssertEqual(ExportService.defuseFormulas("\u{FF20}SUM(A1)"), "'\u{FF20}SUM(A1)")
+        XCTAssertEqual(ExportService.defuseFormulas("x\u{FF1B}=1"), "x\u{FF1B}'=1")
+        // A no-break space before the formula character is skipped like a space.
+        XCTAssertEqual(ExportService.defuseFormulas("x;\u{00A0}=1"), "x;\u{00A0}'=1")
+    }
 }

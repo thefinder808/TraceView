@@ -878,26 +878,59 @@ final class LogDocument: ObservableObject, Identifiable {
 
     // MARK: - Remote stream (SSH tail)
 
-    private func startRemoteStream(_ connection: RemoteConnection) {
-        // Default to plain text; the first batch auto-detects via the registry.
-        parser = PlainTextParser()
-        remoteParserUndetected = true
+    /// `followOnly` skips the remote backlog; set when the tab already
+    /// shows earlier lines, so a retry doesn't append them twice.
+    private func startRemoteStream(_ connection: RemoteConnection, followOnly: Bool = false) {
+        // Default to plain text; the first batch auto-detects via the
+        // registry. A retry keeps the parser the earlier rows were read with.
+        if entrySource.count == 0 {
+            parser = PlainTextParser()
+            remoteParserUndetected = true
+        }
+        if streamError != nil { streamError = nil }
 
         let stream = RemoteLogStream()
         stream.onNewLines = { [weak self] lines in
             guard let self else { return }
+            if self.streamError != nil { self.streamError = nil }
             if self.remoteParserUndetected {
                 self.parser = ParserRegistry.shared.detectParser(sampleLines: Array(lines.prefix(50)))
                 self.remoteParserUndetected = false
             }
             self.appendLines(lines)
         }
-        stream.onStateChange = { [weak self] state in
-            self?.connectionState = state
+        // While nothing has arrived, the remote stderr is the only clue
+        // (e.g. `tail -F` on a path that doesn't exist keeps running and
+        // only complains there). Shown over the empty table; cleared by
+        // the first lines. Never shown over rows, which it would cover.
+        stream.onStderr = { [weak self] text in
+            guard let self, self.entrySource.count == 0, self.streamError != text else { return }
+            self.streamError = text
         }
-        stream.start(connection: connection)
+        stream.onStateChange = { [weak self] state in
+            guard let self else { return }
+            self.connectionState = state
+            if case .failed(let message) = state {
+                // The session is over: drop the live-only controls and,
+                // on an empty tab, say why in place of the table.
+                // reconnectRemote() starts a new one.
+                self.isLive = false
+                self.discardPauseState()
+                if self.entrySource.count == 0 { self.streamError = message }
+            }
+        }
+        stream.start(connection: connection, followOnly: followOnly)
         remoteStream = stream
         isLive = true
+    }
+
+    /// Start the remote stream again: the retry after a failure, and ⌘R on
+    /// a remote tab. Rows already shown stay, and the new session skips the
+    /// backlog when there are any, so nothing is appended twice.
+    func reconnectRemote() {
+        guard case .remote(let connection) = source else { return }
+        stopRemoteStream()
+        startRemoteStream(connection, followOnly: entrySource.count > 0)
     }
 
     func stopRemoteStream() {
