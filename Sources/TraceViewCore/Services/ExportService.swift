@@ -88,8 +88,13 @@ enum ExportService {
     /// in any spec-compliant reader.
     ///
     /// Formula starts are defused first (see `defuseFormulas`).
+    ///
+    /// `.literal` matters: without it Foundation compares whole characters,
+    /// so a `"` followed by a combining mark (`"\u{0301}`) is not seen as a
+    /// quote, isn't doubled, and closes the field early — the rest of the
+    /// value would then land in new cells.
     static func csvField(_ value: String) -> String {
-        "\"" + defuseFormulas(value).replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        "\"" + defuseFormulas(value).replacingOccurrences(of: "\"", with: "\"\"", options: .literal) + "\""
     }
 
     /// Put a `'` before `=`, `+`, `-` or `@` wherever a spreadsheet could
@@ -102,15 +107,20 @@ enum ExportService {
     /// tab, CR or LF inside it: Excel set to a region whose list separator
     /// is `;` splits on `;` and ignores quotes that don't open a field, so
     /// `x;=1+1` there becomes a cell `=1+1`, and a line break ends the row.
-    /// Spaces and a `"` between that point and the formula character are
-    /// skipped. `,` is not a cell start: Excel splits on `,` only where it
-    /// also honours our quotes. Scalars, not Characters, are checked,
-    /// because Swift reads "\r\n" as a single Character. The `'` shows as
-    /// text in the cell.
+    /// Whitespace (any Unicode space) and a `"` between that point and the
+    /// formula character are skipped. The full-width forms (＝ ＋ － ＠ and
+    /// ；) count too, since a Japanese or Chinese Excel can read them as
+    /// the ASCII ones. `,` is not a cell start: Excel splits on `,` only
+    /// where it also honours our quotes, and treating it as one would put a
+    /// `'` into ordinary text like `retry, -1 left`. Scalars, not
+    /// Characters, are checked, because Swift reads "\r\n" as a single
+    /// Character. The `'` shows as text in the cell.
     static func defuseFormulas(_ value: String) -> String {
-        let formulaStarts: Set<Unicode.Scalar> = ["=", "+", "-", "@"]
-        let cellBreaks: Set<Unicode.Scalar> = [";", "\t", "\r", "\n"]
-        let skippable: Set<Unicode.Scalar> = [" ", "\""]
+        let formulaStarts: Set<Unicode.Scalar> = [
+            "=", "+", "-", "@",
+            "\u{FF1D}", "\u{FF0B}", "\u{FF0D}", "\u{FF20}",   // full-width = + - @
+        ]
+        let cellBreaks: Set<Unicode.Scalar> = [";", "\u{FF1B}", "\t", "\r", "\n"]
         var out = String.UnicodeScalarView()
         var atCellStart = true
         for scalar in value.unicodeScalars {
@@ -120,7 +130,7 @@ enum ExportService {
             out.append(scalar)
             if cellBreaks.contains(scalar) {
                 atCellStart = true
-            } else if !skippable.contains(scalar) {
+            } else if !(scalar == "\"" || scalar.properties.isWhitespace) {
                 atCellStart = false
             }
         }

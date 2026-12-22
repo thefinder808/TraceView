@@ -148,4 +148,21 @@ final class ExportServiceCSVTests: XCTestCase {
         XCTAssertEqual(ExportService.defuseFormulas("line one\n-2+3"), "line one\n'-2+3")
         XCTAssertEqual(ExportService.defuseFormulas("a\r\n+1"), "a\r\n'+1")
     }
+
+    func testCsvFieldDoublesQuoteBeforeCombiningMark() {
+        // A `"` followed by U+0301 is one Character; a non-literal replace
+        // missed it, leaving the quote single so it closed the field early.
+        let field = ExportService.csvField("x\"\u{0301},=1+1")
+        let quotes = field.unicodeScalars.filter { $0 == "\"" }.count
+        XCTAssertEqual(quotes, 4)   // open + doubled pair + close
+        XCTAssertTrue(field.unicodeScalars.elementsEqual("\"x\"\"\u{0301},=1+1\"".unicodeScalars))
+    }
+
+    func testCsvFieldDefusesFullWidthAndUnicodeSpaceForms() {
+        XCTAssertEqual(ExportService.defuseFormulas("\u{FF1D}1+1"), "'\u{FF1D}1+1")
+        XCTAssertEqual(ExportService.defuseFormulas("\u{FF20}SUM(A1)"), "'\u{FF20}SUM(A1)")
+        XCTAssertEqual(ExportService.defuseFormulas("x\u{FF1B}=1"), "x\u{FF1B}'=1")
+        // A no-break space before the formula character is skipped like a space.
+        XCTAssertEqual(ExportService.defuseFormulas("x;\u{00A0}=1"), "x;\u{00A0}'=1")
+    }
 }
