@@ -86,8 +86,17 @@ enum ExportService {
     /// the component raw inside quotes, so a component like `foo"bar`
     /// produced malformed CSV (`"foo"bar"`) that split into extra columns
     /// in any spec-compliant reader.
+    ///
+    /// A value that starts with `=`, `+`, `-`, `@`, tab or CR also gets a
+    /// leading `'`. Quoting alone doesn't stop Excel, Numbers or Sheets
+    /// from reading such a cell as a formula, and log text can come from
+    /// anyone (a request line, or a remote SSH source), so a crafted line
+    /// could otherwise run a formula when the export is opened (CSV
+    /// injection). The `'` shows as text in the cell.
     static func csvField(_ value: String) -> String {
-        "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        let formulaStarts: Set<Character> = ["=", "+", "-", "@", "\t", "\r"]
+        let safe = value.first.map(formulaStarts.contains) == true ? "'" + value : value
+        return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
     private static func exportJSON<C: Sequence>(entries: C) -> String where C.Element == LogEntry {

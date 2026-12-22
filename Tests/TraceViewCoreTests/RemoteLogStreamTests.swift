@@ -71,6 +71,32 @@ final class RemoteLogStreamTests: XCTestCase {
         XCTAssertTrue(args.contains("ConnectTimeout=\(RemoteLogStream.connectTimeoutSeconds)"))
     }
 
+    // MARK: - Target guard
+
+    func testTargetIsAfterDoubleDashSoItCantBeAnOption() {
+        let args = RemoteLogStream.sshArguments(
+            for: SSHConfig(target: "-oProxyCommand=open -a Calculator", remotePath: "/x"))
+        let dashes = args.firstIndex(of: "--")
+        XCTAssertNotNil(dashes)
+        XCTAssertEqual(args[dashes! + 1], "-oProxyCommand=open -a Calculator")
+        // No option sits after "--" except the target and the command.
+        XCTAssertEqual(args.count, dashes! + 3)
+    }
+
+    func testDashLeadingTargetIsRefusedInTheSheet() {
+        XCTAssertNotNil(SSHConfig.targetError("-oProxyCommand=x"))
+        XCTAssertNil(SSHConfig.targetError("deploy@example.com"))
+        XCTAssertNil(SSHConfig.targetError("my-alias"))
+    }
+
+    func testInvalidHostNameIsFatal() {
+        let action = RemoteLogStream.terminationAction(
+            status: 255, stderr: "hostname contains invalid characters",
+            everConnected: false, attempt: 1)
+        guard case .fail(let message) = action else { return XCTFail() }
+        XCTAssertTrue(message.contains("Invalid host name"))
+    }
+
     // MARK: - Remote command
 
     func testTildePathExpandsOnTheRemoteSide() {

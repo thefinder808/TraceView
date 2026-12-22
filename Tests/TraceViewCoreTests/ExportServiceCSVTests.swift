@@ -123,4 +123,16 @@ final class ExportServiceCSVTests: XCTestCase {
         XCTAssertEqual(ExportService.csvField("plain"), #""plain""#)
         XCTAssertEqual(ExportService.csvField(#"a"b"#), #""a""b""#)
     }
+
+    func testCsvFieldDefusesFormulaStarts() {
+        // A spreadsheet would run these as formulas even inside quotes.
+        XCTAssertEqual(ExportService.csvField(#"=HYPERLINK("http://x","y")"#),
+                       #""'=HYPERLINK(""http://x"",""y"")""#)
+        XCTAssertEqual(ExportService.csvField("+1+1"), #""'+1+1""#)
+        XCTAssertEqual(ExportService.csvField("-2+3"), #""'-2+3""#)
+        XCTAssertEqual(ExportService.csvField("@SUM(A1)"), #""'@SUM(A1)""#)
+        XCTAssertEqual(ExportService.csvField("\t=1"), "\"'\t=1\"")
+        // Only the first character matters.
+        XCTAssertEqual(ExportService.csvField("a=b"), #""a=b""#)
+    }
 }

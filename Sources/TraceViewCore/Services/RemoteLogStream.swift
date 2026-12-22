@@ -305,6 +305,10 @@ final class RemoteLogStream {
         if let port = cfg.port {
             args += ["-p", String(port)]
         }
+        // "--" ends ssh's options, so a target that starts with "-" (say
+        // `-oProxyCommand=…`, which would run a local command) is read as
+        // a host name, which ssh then refuses, instead of as an option.
+        args.append("--")
         args.append(cfg.target)
         args.append(cfg.effectiveRemoteCommand(followOnly: followOnly))
         return args
@@ -373,6 +377,9 @@ final class RemoteLogStream {
         }
         if s.contains("permission denied") {
             return "Authentication failed. Add your key with `ssh-add`, or check the username/host."
+        }
+        if s.contains("hostname contains invalid characters") {
+            return "Invalid host name. Use a ~/.ssh/config alias or user@host."
         }
         if s.contains("could not resolve hostname") || s.contains("name or service not known") {
             return "Could not resolve host. Check the target (and ~/.ssh/config)."
