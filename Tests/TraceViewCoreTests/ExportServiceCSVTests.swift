@@ -131,8 +131,21 @@ final class ExportServiceCSVTests: XCTestCase {
         XCTAssertEqual(ExportService.csvField("+1+1"), #""'+1+1""#)
         XCTAssertEqual(ExportService.csvField("-2+3"), #""'-2+3""#)
         XCTAssertEqual(ExportService.csvField("@SUM(A1)"), #""'@SUM(A1)""#)
-        XCTAssertEqual(ExportService.csvField("\t=1"), "\"'\t=1\"")
-        // Only the first character matters.
+        XCTAssertEqual(ExportService.csvField("\t=1"), "\"\t'=1\"")
+        // Swift reads "\r\n" as one Character; the scalar check still sees it.
+        XCTAssertEqual(ExportService.csvField("\r\n=1"), "\"\r\n'=1\"")
+        // Mid-value text is left alone.
         XCTAssertEqual(ExportService.csvField("a=b"), #""a=b""#)
+        XCTAssertEqual(ExportService.csvField("retry, -1 left"), #""retry, -1 left""#)
+        XCTAssertEqual(ExportService.csvField(#"user typed "-v""#), #""user typed ""-v""""#)
+    }
+
+    func testCsvFieldDefusesFormulasAfterSemicolonsAndLineBreaks() {
+        // Excel in a ';' region splits here and ignores the quotes, so the
+        // middle part would be its own cell.
+        XCTAssertEqual(ExportService.defuseFormulas("x;=1+1;y"), "x;'=1+1;y")
+        XCTAssertEqual(ExportService.defuseFormulas("x; \"@SUM(A1)"), "x; \"'@SUM(A1)")
+        XCTAssertEqual(ExportService.defuseFormulas("line one\n-2+3"), "line one\n'-2+3")
+        XCTAssertEqual(ExportService.defuseFormulas("a\r\n+1"), "a\r\n'+1")
     }
 }

@@ -87,16 +87,44 @@ enum ExportService {
     /// produced malformed CSV (`"foo"bar"`) that split into extra columns
     /// in any spec-compliant reader.
     ///
-    /// A value that starts with `=`, `+`, `-`, `@`, tab or CR also gets a
-    /// leading `'`. Quoting alone doesn't stop Excel, Numbers or Sheets
-    /// from reading such a cell as a formula, and log text can come from
-    /// anyone (a request line, or a remote SSH source), so a crafted line
-    /// could otherwise run a formula when the export is opened (CSV
-    /// injection). The `'` shows as text in the cell.
+    /// Formula starts are defused first (see `defuseFormulas`).
     static func csvField(_ value: String) -> String {
-        let formulaStarts: Set<Character> = ["=", "+", "-", "@", "\t", "\r"]
-        let safe = value.first.map(formulaStarts.contains) == true ? "'" + value : value
-        return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        "\"" + defuseFormulas(value).replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+
+    /// Put a `'` before `=`, `+`, `-` or `@` wherever a spreadsheet could
+    /// start a cell, so exported log text can't run as a formula (CSV
+    /// injection). Log text can come from anyone (a request line, or a
+    /// remote SSH source), and quoting alone doesn't stop Excel, Numbers or
+    /// Sheets from evaluating a cell that starts with one of those.
+    ///
+    /// A cell can start at the start of the value, and also after `;`,
+    /// tab, CR or LF inside it: Excel set to a region whose list separator
+    /// is `;` splits on `;` and ignores quotes that don't open a field, so
+    /// `x;=1+1` there becomes a cell `=1+1`, and a line break ends the row.
+    /// Spaces and a `"` between that point and the formula character are
+    /// skipped. `,` is not a cell start: Excel splits on `,` only where it
+    /// also honours our quotes. Scalars, not Characters, are checked,
+    /// because Swift reads "\r\n" as a single Character. The `'` shows as
+    /// text in the cell.
+    static func defuseFormulas(_ value: String) -> String {
+        let formulaStarts: Set<Unicode.Scalar> = ["=", "+", "-", "@"]
+        let cellBreaks: Set<Unicode.Scalar> = [";", "\t", "\r", "\n"]
+        let skippable: Set<Unicode.Scalar> = [" ", "\""]
+        var out = String.UnicodeScalarView()
+        var atCellStart = true
+        for scalar in value.unicodeScalars {
+            if atCellStart && formulaStarts.contains(scalar) {
+                out.append("'")
+            }
+            out.append(scalar)
+            if cellBreaks.contains(scalar) {
+                atCellStart = true
+            } else if !skippable.contains(scalar) {
+                atCellStart = false
+            }
+        }
+        return String(out)
     }
 
     private static func exportJSON<C: Sequence>(entries: C) -> String where C.Element == LogEntry {
