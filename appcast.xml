@@ -3,37 +3,38 @@
     <channel>
         <title>TraceView</title>
         <item>
+            <title>1.2.1</title>
+            <pubDate>Mon, 21 Dec 2026 19:46:29 -0600</pubDate>
+            <sparkle:version>1.2.1</sparkle:version>
+            <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView-1.2.1.dmg" length="2317303" type="application/octet-stream" sparkle:edSignature="gCW954gxU/Fl3m+xHL9dxSPQ+Tr5icFpvUOZU9L7abFonK8lNsa4xbXkVe02VW6iWzFMV3QG9AI0A2tR9KJLAg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.1-1.2.0.delta" sparkle:deltaFrom="1.2.0" length="105334" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="wkGwoSqGEedOTgBEKgYCOG9/pg5xQ4mwozIBH5Gf3qu/UDDTbCvmqYLjU+cgt1+yBTO/sZw5KceJp4nrIyLLCg=="/>
+                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.1-1.1.4.delta" sparkle:deltaFrom="1.1.4" length="722926" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="3NPZtvGgFS7OQBxgEjYxkrzNc83Atvo5HKVWAzJUUhDCSkfm243ux9b5WlOVZg2v0mYhxPAzTdUdqOfEf8xFDA=="/>
+                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.1-1.1.3.delta" sparkle:deltaFrom="1.1.3" length="724262" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Ne5mjxuimHSoGLQIwfC72LC4KAr3zQywCQJLkfXwT+NypdRceJiuTtLlLiDbbR/32JI4+ZBdHueQdxiaD0KkBQ=="/>
+                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.1-1.1.2.delta" sparkle:deltaFrom="1.1.2" length="729650" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="l6lTgN+MPVzfzd3jP0TyzKRxX9BLAV/ttIXW1e7Fq32mOQrCsWx9QvOKYgv4Wo/2m8O5wZyTxebIQa/94Gn7Cg=="/>
+                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.1-1.1.1.delta" sparkle:deltaFrom="1.1.1" length="729438" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="9qHtEVdVxNW/iAbt/UWcOCGYrwxbhS+/XLXbH0rTIHIMbbOv0OZORO/powTdQH7sjApw847plidwjp6crKBhAg=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>1.2.0</title>
-            <pubDate>Mon, 21 Dec 2026 18:59:34 -0600</pubDate>
+            <pubDate>Mon, 21 Dec 2026 19:46:29 -0600</pubDate>
             <sparkle:version>1.2.0</sparkle:version>
             <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView-1.2.0.dmg" length="2317237" type="application/octet-stream" sparkle:edSignature="kmQ3GaApBxIn/tywBAnTI7ugOb6oGM9nfDoUh1ZLOZBIgX2hhToKfF01s8QsltBuqC6k/dLPSttAVOQN5391Ag=="/>
-            <sparkle:deltas>
-                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.0-1.1.4.delta" sparkle:deltaFrom="1.1.4" length="717182" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="1HhTkV6USKoU2R5K5q2lXttF5fU0r1a0I6HMMoE7bqk1tJYe/EdXuAZ3NKpdh7DUljZvSNfpaAyCSgKKcU8lCQ=="/>
-                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.0-1.1.3.delta" sparkle:deltaFrom="1.1.3" length="724886" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="s1gMoBQ3uMm9PccXdjjoS8zDzQxHnvJiXKc9DPsSmgpyNoKuV9ASkpKqSgqbUT/2S4biiNxNGtPSqEVncqUyCw=="/>
-                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.0-1.1.2.delta" sparkle:deltaFrom="1.1.2" length="731774" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Q1dQ5uifAP0XuwiGXvtmD8jYwQOLCp05ZCdDe8WTsWPGTaaMlJXr0LFYsWv4Ejj7Wh7+QS5uurHfaZXQZfQPDA=="/>
-                <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView1.2.0-1.1.1.delta" sparkle:deltaFrom="1.1.1" length="730218" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="vhi6IBKt/TMrVVmvbLFS/Ari5rGeLXKa9Z7DY5Esa9wugDCp6BI1KVT1f5udB+DFSgKH0KY/o3odzzhRX8KuAw=="/>
-            </sparkle:deltas>
         </item>
         <item>
             <title>1.1.4</title>
-            <pubDate>Mon, 21 Dec 2026 18:59:34 -0600</pubDate>
+            <pubDate>Mon, 21 Dec 2026 19:46:29 -0600</pubDate>
             <sparkle:version>1.1.4</sparkle:version>
             <sparkle:shortVersionString>1.1.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView-1.1.4.dmg" length="2216066" type="application/octet-stream" sparkle:edSignature="BoaBA+F8UOlHnJcyj4kjh70z+95LvTDl4qN4Tr0PfoEdS9DM9t0sBnEXe6k5FlwqWYg85tGRDEI7sL1Pw84MBw=="/>
-        </item>
-        <item>
-            <title>1.1.3</title>
-            <pubDate>Mon, 21 Dec 2026 18:59:34 -0600</pubDate>
-            <sparkle:version>1.1.3</sparkle:version>
-            <sparkle:shortVersionString>1.1.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://thefinder808.github.io/TraceView/releases/TraceView-1.1.3.dmg" length="2211524" type="application/octet-stream" sparkle:edSignature="55sz201ZIcaFzOnKU3qvTimFqgypnyauB5Q9p9Xhx94XJeige1tCqDYsrJ0yH4W8WZYFLLM5R4VEOHyoMRvKDw=="/>
         </item>
     </channel>
 </rss>
