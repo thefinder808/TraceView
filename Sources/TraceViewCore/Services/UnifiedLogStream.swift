@@ -62,17 +62,18 @@ final class UnifiedLogStream {
         timer.resume()
         flushTimer = timer
 
-        var lineBuffer = ""
+        // Raw bytes go through UTF8LineSplitter: decoding each pipe chunk on
+        // its own fails whenever a read ends inside a multi-byte character
+        // (a process name or message in any non-English script, an emoji),
+        // and that dropped the whole chunk — up to ~64 KB of log lines.
+        var splitter = UTF8LineSplitter()
 
         pipe.fileHandleForReading.readabilityHandler = { [weak self, bufferQueue] handle in
             let data = handle.availableData
-            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
+            guard !data.isEmpty else { return }
 
             bufferQueue.sync {
-                lineBuffer += text
-                var lines = lineBuffer.components(separatedBy: .newlines)
-                lineBuffer = lines.removeLast()
-
+                let lines = splitter.append(data)
                 let nonEmpty = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
                 self?.pendingLines.append(contentsOf: nonEmpty)
             }
@@ -87,8 +88,9 @@ final class UnifiedLogStream {
         // simultaneous user-initiated stop.
         proc.terminationHandler = { [weak self] proc in
             let status = proc.terminationStatus
+            // Lossy decode: one invalid byte shouldn't hide the whole reason.
             let stderrText = (try? stderr.fileHandleForReading.readToEnd())
-                .flatMap { String(data: $0, encoding: .utf8) }?
+                .map { String(decoding: $0, as: UTF8.self) }?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             DispatchQueue.main.async {
                 guard let self, !self.stoppedExplicitly else { return }
