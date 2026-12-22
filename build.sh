@@ -45,11 +45,15 @@ NOTARY_PROFILE="traceview-notary"
 
 # Sparkle auto-update configuration. The appcast feed lives on GitHub Pages.
 SU_FEED_URL="https://thefinder808.github.io/TraceView/appcast.xml"
-# DMG/delta enclosures live one level down under /releases/ on gh-pages —
-# generate_appcast emits flat URLs by default, so we need the prefix to
-# match where publish_appcast actually places the binaries. Mismatched URLs
-# break Sparkle auto-update silently with a 404 from GitHub Pages.
-SU_DOWNLOAD_URL_PREFIX="https://thefinder808.github.io/TraceView/releases/"
+# The update download itself (the DMG an installed app fetches) comes from
+# the GitHub release for that version, not from gh-pages: GitHub counts
+# release-asset downloads, so every installed copy that updates shows up in
+# the release's download count, and gh-pages no longer grows by a DMG plus
+# deltas per release. The feed lists only the newest version, so installed
+# copies update straight to it with the full DMG (no delta patches).
+# A wrong URL breaks auto-update silently (a 404), so publish-appcast checks
+# the download before it pushes the feed.
+SU_RELEASE_DOWNLOAD_BASE="https://github.com/thefinder808/TraceView/releases/download"
 # EdDSA public key, generated once via:
 #   .build/artifacts/sparkle/Sparkle/bin/generate_keys
 # Private key is auto-stored in the login Keychain as "https://sparkle-project.org".
@@ -312,29 +316,31 @@ build_and_notarize() {
   # Clean up staging
   rm -rf "$dmg_staging"
 
-  # 9. Generate the Sparkle appcast against this DMG + any previously
-  # published releases. generate_appcast diffs the folder against the
-  # existing appcast.xml and emits delta updates for prior versions.
+  # 9. Generate the Sparkle appcast for this DMG. Its download URL points
+  # at the GitHub release for this version (see SU_RELEASE_DOWNLOAD_BASE).
   echo "→ Generating Sparkle appcast…"
   generate_appcast_for_release "$dmg_path"
 
   echo ""
   echo "✓ Release artifact: ${dmg_path}"
-  echo "  Next steps:"
-  echo "    1. Upload to GitHub Releases:"
+  echo "  Next steps, in this order (the update download comes from the release):"
+  echo "    1. Create the GitHub release with the DMG:"
   echo "         gh release create v${version} ${dmg_path} --notes-file <notes.md>"
-  echo "    2. Publish the appcast to gh-pages so installed apps see the update:"
+  echo "    2. Publish the appcast to gh-pages so installed apps see the update"
+  echo "       (it checks the release's DMG downloads first):"
   echo "         ./build.sh publish-appcast"
 }
 
 generate_appcast_for_release() {
-  # Stage the new DMG alongside prior releases pulled from the gh-pages
-  # branch, then run generate_appcast against that combined folder.
-  # Output lives at build/appcast/{appcast.xml, *.dmg, *.delta}; the
-  # publish-appcast subcommand syncs it to the gh-pages worktree.
+  # Generate a one-item Sparkle appcast for this release's DMG, signed with
+  # the EdDSA key in the login Keychain. Its download URL is the DMG's asset
+  # on the GitHub release for this version, so that release must exist
+  # before the feed is published (publish-appcast checks). Older versions
+  # are left out on purpose: Sparkle only needs the newest item, and a
+  # release-scoped URL prefix can't describe older DMGs anyway.
+  # Output: build/appcast/{appcast.xml, the DMG}.
   local new_dmg="$1"
   local appcast_dir="${OUT_DIR}/appcast"
-  local gh_pages_wt="${OUT_DIR}/gh-pages"
   local generate_appcast=".build/artifacts/sparkle/Sparkle/bin/generate_appcast"
 
   if [[ ! -x "$generate_appcast" ]]; then
@@ -347,37 +353,53 @@ generate_appcast_for_release() {
   mkdir -p "$appcast_dir"
   cp "$new_dmg" "$appcast_dir/"
 
-  # Pull prior releases from the gh-pages branch so generate_appcast can
-  # produce delta updates against them. No-op on first release.
-  #
-  # `rm -rf` deletes the worktree's directory but leaves git's worktree
-  # registration intact — the next `worktree add` then fails with
-  # "missing but already registered". `worktree prune` clears any
-  # registrations whose directories no longer exist, restoring a clean
-  # slate without needing to call `worktree remove` (which itself
-  # fails when the directory is gone). Cheap, idempotent, safe to run
-  # even on the very first release.
-  rm -rf "$gh_pages_wt"
-  git worktree prune
-  if git show-ref --verify --quiet refs/remotes/origin/gh-pages \
-     || git show-ref --verify --quiet refs/heads/gh-pages; then
-    git worktree add "$gh_pages_wt" gh-pages 2>/dev/null \
-      || { git fetch origin gh-pages && git worktree add "$gh_pages_wt" gh-pages; }
-    if [[ -d "${gh_pages_wt}/releases" ]]; then
-      cp -R "${gh_pages_wt}/releases/." "$appcast_dir/" 2>/dev/null || true
-    fi
-  else
-    echo "  (no gh-pages branch yet — generating initial appcast only)"
-  fi
-
-  "$generate_appcast" --download-url-prefix "$SU_DOWNLOAD_URL_PREFIX" "$appcast_dir"
+  "$generate_appcast" \
+    --download-url-prefix "${SU_RELEASE_DOWNLOAD_BASE}/v${BUNDLE_SHORT_VERSION}/" \
+    "$appcast_dir"
   echo "✓ Appcast at ${appcast_dir}/appcast.xml"
 }
 
+check_appcast_downloads() {
+  # Refuse to publish a feed whose download would fail: installed apps would
+  # silently stop updating. Every enclosure URL in the appcast must resolve
+  # (following GitHub's redirect) and serve exactly the byte count the
+  # appcast promises, so a missing release or a re-uploaded DMG is caught.
+  local appcast="$1"
+  local checked=0 failed=0 url length final status served
+  while read -r url length; do
+    checked=$((checked + 1))
+    # Status and size of the LAST response, after GitHub's redirect.
+    final=$(curl -sSIL "$url" 2>/dev/null \
+      | awk 'toupper($1) ~ /^HTTP\// { s = $2; v = "" }
+             tolower($1) == "content-length:" { v = $2 }
+             END { gsub(/\r/, "", v); print s, v }') || true
+    status="${final% *}"
+    served="${final#* }"
+    if [[ "${status}" == "200" && "${served}" == "${length}" ]]; then
+      echo "  ✓ ${url} (${length} bytes)"
+    elif [[ "${status}" != "200" ]]; then
+      echo "  ✗ ${url} answered HTTP ${status:-nothing} (is the release created?)."
+      failed=1
+    else
+      echo "  ✗ ${url} serves ${served:-no} bytes; the appcast expects ${length}."
+      failed=1
+    fi
+  done < <(sed -n 's/.*<enclosure url="\([^"]*\)"[^>]*length="\([0-9]*\)".*/\1 \2/p' "$appcast")
+
+  if [[ $checked -eq 0 ]]; then
+    echo "  ✗ No download URL found in ${appcast}."
+    failed=1
+  fi
+  return $failed
+}
+
 publish_appcast() {
-  # Copy the generated appcast.xml + release archives onto the gh-pages
-  # worktree, commit, and push. Kept separate from `notarize` so users
-  # can re-run notarization without touching the public feed.
+  # Copy the generated appcast.xml onto the gh-pages worktree, commit, and
+  # push. The DMG itself is served from the GitHub release, so only the
+  # feed goes to gh-pages (the DMGs/deltas already under releases/ there
+  # belong to older feeds and are left as they are). Kept separate from
+  # `notarize` so users can re-run notarization without touching the
+  # public feed.
   local appcast_dir="${OUT_DIR}/appcast"
   local gh_pages_wt="${OUT_DIR}/gh-pages"
 
@@ -385,27 +407,32 @@ publish_appcast() {
     echo "✗ No appcast at ${appcast_dir}/appcast.xml — run './build.sh notarize' first."
     exit 1
   fi
-  if [[ ! -d "$gh_pages_wt" ]]; then
-    # Mirror the prune-before-add dance from generate_appcast_for_release:
-    # a previous run's `rm -rf build/gh-pages` would leave the worktree
-    # registration behind, breaking re-adds with "missing but already
-    # registered." Pruning here is a no-op when the registration is
-    # already clean.
-    git worktree prune
-    git worktree add "$gh_pages_wt" gh-pages 2>/dev/null \
-      || { git fetch origin gh-pages && git worktree add "$gh_pages_wt" gh-pages; }
+
+  echo "→ Checking the update download is live…"
+  if ! check_appcast_downloads "${appcast_dir}/appcast.xml"; then
+    echo "✗ Not publishing: installed apps would fail to download this update."
+    echo "  Create the GitHub release with the DMG first:"
+    echo "    gh release create v${BUNDLE_SHORT_VERSION} dist/${APP_NAME}-${BUNDLE_SHORT_VERSION}.dmg --notes-file <notes.md>"
+    exit 1
   fi
 
-  mkdir -p "${gh_pages_wt}/releases"
-  # Copy the appcast at the root (matches SU_FEED_URL) and DMGs/deltas
-  # under releases/. Sparkle URLs in the generated appcast are relative.
+  # Start from the published gh-pages every time, so a worktree or a local
+  # gh-pages branch left behind by an earlier run can't make the push fail.
+  # `rm -rf` deletes the worktree's directory but leaves git's worktree
+  # registration intact — the next `worktree add` then fails with
+  # "missing but already registered". `worktree prune` clears it first.
+  # `-B` points the local gh-pages branch at origin's.
+  rm -rf "$gh_pages_wt"
+  git worktree prune
+  git fetch origin gh-pages
+  git worktree add -B gh-pages "$gh_pages_wt" origin/gh-pages
+
+  # The appcast goes at the root (matches SU_FEED_URL).
   cp "${appcast_dir}/appcast.xml" "${gh_pages_wt}/appcast.xml"
-  find "$appcast_dir" -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.delta' \) \
-    -exec cp {} "${gh_pages_wt}/releases/" \;
 
   (
     cd "$gh_pages_wt"
-    git add appcast.xml releases/
+    git add appcast.xml
     if git diff --cached --quiet; then
       echo "✓ Nothing to publish — appcast already current."
     else
